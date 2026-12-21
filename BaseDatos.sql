@@ -93,12 +93,15 @@ CREATE TABLE IF NOT EXISTS account_schema.movement (
 CREATE TABLE IF NOT EXISTS account_schema.idempotency_key (
                                                               idempotency_key  VARCHAR(100)    PRIMARY KEY,
     movement_id      BIGINT,
-    response_body    TEXT,
+    request_fingerprint VARCHAR(128),
     created_at       TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
     CONSTRAINT fk_idempotency_movement
     FOREIGN KEY (movement_id) REFERENCES account_schema.movement (id)
     ON DELETE SET NULL
     );
+
+ALTER TABLE account_schema.idempotency_key
+    ADD COLUMN IF NOT EXISTS request_fingerprint VARCHAR(128);
 
 CREATE INDEX IF NOT EXISTS idx_account_customer_id
     ON account_schema.account (customer_id);
