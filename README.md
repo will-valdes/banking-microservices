@@ -1,100 +1,175 @@
 # Banking Microservices
 
-## Overview
+A Java 17 / Spring Boot 4 Gradle monorepo containing two independently runnable services:
 
-`banking-microservices` is a Gradle multi-project monorepo for two independently deployable services:
+- **customer-service** owns customer profiles, password storage, soft deactivation, and customer integration events.
+- **account-service** owns accounts, movements, balance integrity, account statements, and its local `CustomerRef` projection.
 
-- **customer-service** manages customer information and publishes customer events.
-- **account-service** manages accounts, movements, balances, and account reports. It maintains a local `CustomerRef` projection populated from customer events.
+The services use PostgreSQL schemas in a shared database and exchange customer integration events through Apache Kafka in KRaft mode. The code is organized around Hexagonal Architecture (Ports & Adapters) and Domain-Driven Design.
 
-The target stack is Java 17, Spring Boot 4, PostgreSQL, and Apache Kafka in KRaft mode. The architecture follows Hexagonal Architecture (Ports & Adapters) and Domain-Driven Design. This repository is at its initial setup stage; the decisions below describe the intended baseline, not already implemented features.
+## Repository layout
 
-## Architecture Decision Records
+```text
+.
+├── account-service/       # Account and movement domain, application, adapters, and tests
+├── customer-service/      # Customer domain, application, adapters, and tests
+├── gradle/                 # Gradle wrapper configuration
+├── postman/                # API collection
+├── scripts/                # End-to-end smoke checks
+├── BaseDatos.sql           # PostgreSQL schemas, constraints, indexes, and seed rows
+├── Dockerfile              # Multi-stage image build, selected by SERVICE_MODULE
+└── docker-compose.yml      # PostgreSQL, Kafka, and both services
+```
 
-| ADR | Decision | Why |
+Each service separates `domain/`, `application/`, and `infrastructure/`. Domain and application rules remain independent of Spring, JPA, and Kafka.
+
+## Architecture and decisions
+
+| ADR | Decision in this repository |
+|---|---|
+| ADR-01 | A unified monorepo contains both services and root Compose configuration while keeping Gradle modules independently buildable. |
+| ADR-02 | Hexagonal Architecture separates framework-free `domain/` and `application/` code from infrastructure adapters. |
+| ADR-03 | Kafka runs natively in KRaft mode without ZooKeeper for asynchronous service integration. |
+| ADR-04 | Event-Carried State Transfer populates account-service's `CustomerRef`; event IDs and versions support idempotent, stale-event-safe synchronization after publisher transaction commit. The consumer uses manual acknowledgment. |
+| ADR-05 | Pessimistic account locking (`SELECT ... FOR UPDATE` / `PESSIMISTIC_WRITE`) serializes concurrent movements and protects balances. |
+| ADR-06 | Optional `Idempotency-Key` persistence makes retried `POST /movimientos` calls safe. |
+| ADR-07 | `BaseDatos.sql` initializes PostgreSQL schemas and integrity constraints; Hibernate validates rather than mutates the schema. |
+| ADR-08 | Java 17, Spring Boot 4, and Gradle provide the application and build baseline. |
+| ADR-09 | Springdoc publishes the API documentation; `X-Correlation-Id` is added to MDC for request log correlation. |
+| ADR-10 | Money uses `BigDecimal` via `Money`; customers are soft-deactivated by setting status false to preserve history. |
+| ADR-11 | `Person` retains required `gender`, `age`, and `identification` values aligned with SQL schema and seed rows. |
+| ADR-12 | Report dates use ISO-8601 `YYYY-MM-DD` in `/reportes?fecha=start,end&cliente={id}`. |
+| ADR-13 | Accounts and movements are not deleted; their routes intentionally omit `DELETE`. Customer deactivation remains soft-delete. |
+| ADR-14 | DDD rich aggregates and immutable `Money`, `AccountNumber`, and `DateRange` value objects enforce domain invariants. |
+| ADR-15 | TDD follows Red → Green → Refactor, with pure domain tests preceding adapters. |
+| ADR-16 | Only the latest movement in an account's timeline can be edited, preserving historical running balances. |
+| ADR-17 | Injectable `java.time.Clock` supports deterministic time-dependent behavior and tests. |
+| ADR-18 | List APIs use bounded pagination and create endpoints return `201 Created` with `Location`. |
+| ADR-19 | Docker images use multi-stage Java 17 builds, non-root application users, and health checks. |
+| ADR-20 | The Postman collection exercises API behavior including validation, password omission, RFC 7807 responses, idempotency, and reports. |
+| ADR-21 | Internal code and technical messages are English; Spanish is retained only for required routes, `"Saldo no disponible"`, and SQL seed names. |
+
+### API overview
+
+| Service | Routes | Local URL |
 |---|---|---|
-| ADR-01 | Use Java 17. | A fixed LTS baseline gives the services a consistent language and runtime target. |
-| ADR-02 | Use Spring Boot 4 for service applications. | It provides a consistent foundation for HTTP APIs, dependency injection, configuration, and health endpoints. |
-| ADR-03 | Use Gradle as a multi-project build. | Shared build conventions and coordinated development are possible without merging service deployment boundaries. |
-| ADR-04 | Keep `customer-service` and `account-service` as separate services. | Customer and account responsibilities can evolve independently, with account workflows owning account and movement behavior. |
-| ADR-05 | Use PostgreSQL as the relational persistence store. | Relational constraints and transactions support durable customer, account, and movement data. |
-| ADR-06 | Use Apache Kafka in KRaft mode for asynchronous integration. | Kafka provides durable event distribution without requiring ZooKeeper in the target deployment. |
-| ADR-07 | Apply Hexagonal Architecture and DDD. | Isolating domain rules from adapters keeps business behavior testable and infrastructure replaceable. |
-| ADR-08 | Use rich `Customer` and `Account` aggregates to enforce business invariants. | State changes should be governed by the domain model rather than scattered across controllers and persistence code. |
-| ADR-09 | Represent `Money`, `AccountNumber`, and `DateRange` as immutable Value Objects. | Typed immutable values make invalid states harder to express and centralize validation and equality semantics. |
-| ADR-10 | Keep domain code framework-independent; `domain/` must not import Spring, JPA, or Kafka. | Infrastructure dependencies in the domain make business rules harder to test and architectural boundaries easier to violate. |
-| ADR-11 | Use Red -> Green -> Refactor, beginning with pure JUnit 5 domain tests. | Test-first development validates business rules independently of Spring context startup and adapter behavior. |
-| ADR-12 | Use `BigDecimal` through `Money` for all monetary values. | Decimal arithmetic avoids floating-point rounding errors in balances and movements. |
-| ADR-13 | Register movements transactionally with pessimistic account locking. | `@Transactional` plus `SELECT ... FOR UPDATE` / `PESSIMISTIC_WRITE` serializes competing balance updates and protects integrity. |
-| ADR-14 | Support an optional `Idempotency-Key` on `POST /movimientos`. | A client retry after a timeout must not create a duplicate movement. |
-| ADR-15 | Allow editing only the latest movement. | Changing a historical movement can invalidate subsequent running balances; restricting edits preserves ledger consistency. |
-| ADR-16 | Use Event-Carried State Transfer and a local `CustomerRef` ACL projection in `account-service`. | Account workflows can use required customer reference data locally without synchronous service coupling. |
-| ADR-17 | Publish events after transaction commit; make consumers idempotent and version-aware. | Consumers must not observe rolled-back writes, reapply duplicates, or let out-of-order events replace newer state. |
-| ADR-18 | Use Java `record` DTOs, Jakarta Bean Validation, and RFC 7807 `ProblemDetail` via `@RestControllerAdvice`. | Consistent validation and error shapes form a clear API boundary without leaking persistence models. |
-| ADR-19 | Keep the external REST paths `/clientes`, `/cuentas`, `/movimientos`, and `/reportes`, and preserve `"Saldo no disponible"` for insufficient funds. | These are mandated Spanish contract elements; all other code and API terminology remains English. |
-| ADR-20 | Use `YYYY-MM-DD` report dates, bounded list pagination, and `201 Created` with `Location`; prohibit `DELETE` on accounts and movements and soft-delete customers only. | Predictable API semantics protect resource history, bound query costs, and communicate resource creation clearly. |
-| ADR-21 | Use Springdoc OpenAPI, structured SLF4J/Logback logs with MDC `correlationId`, injectable `Clock`, non-root Docker containers, health checks, and `BaseDatos.sql` bootstrap constraints/defaults; do not add Flyway, Liquibase, or Karate DSL. | These choices provide discoverability, traceability, deterministic time tests, safer runtime defaults, database integrity, and a deliberately small initial tooling set. |
+| Customer | `/clientes` (create, read, list, update, patch, soft-deactivate) | `http://localhost:8081` |
+| Account | `/cuentas` (create, read, list, update, patch) | `http://localhost:8082` |
+| Account | `/movimientos` (register, read, list, correct latest movement) | `http://localhost:8082` |
+| Account | `/reportes?fecha=YYYY-MM-DD,YYYY-MM-DD&cliente={id}` | `http://localhost:8082` |
 
-## Execution checklist
+There is deliberately no `DELETE /cuentas` or `DELETE /movimientos` endpoint. Customer responses omit passwords.
 
-Work through the blocks in order. Keep the domain and its tests ahead of infrastructure and API adapters.
+OpenAPI UI: [Customer Swagger UI](http://localhost:8081/swagger-ui.html) and [Account Swagger UI](http://localhost:8082/swagger-ui.html).
 
-### Block 0 — Repository foundation
+## Prerequisites
 
-- [ ] Establish the Gradle multi-project layout for `customer-service` and `account-service`.
-- [ ] Set Java 17 and Spring Boot 4 conventions and document local prerequisites.
-- [ ] Add baseline formatting, build, and test conventions without introducing application behavior.
-- [ ] Provide local PostgreSQL and Kafka KRaft development configuration and verify service health checks.
+- Java 17 for local Gradle execution.
+- Docker Engine/Desktop with Docker Compose v2 for the full stack and Testcontainers tests.
+- `curl` and `jq` to run `scripts/smoke-e2e.sh`.
 
-### Block 1 — Shared engineering foundation
+The Gradle wrapper downloads the configured Gradle version; no separately installed Gradle is required.
 
-- [ ] Define package/module boundaries for domain, application, and inbound/outbound adapters.
-- [ ] Agree on error handling, API conventions, event metadata/versioning, and configuration practices.
-- [ ] Add a `BaseDatos.sql` bootstrap with appropriate constraints, indexes, and required seed-data defaults.
+## Run locally with Docker Compose
 
-### Phase 1 — Customer domain and service
+From the repository root:
 
-- [ ] Implement and test the `Customer` aggregate and its value types using pure JUnit 5 tests.
-- [ ] Implement customer use cases and persistence/API ports, then their adapters.
-- [ ] Expose validated customer endpoints at `/clientes`; never return credentials or passwords.
-- [ ] Publish customer events after successful transaction commit.
+```bash
+docker compose config
+docker compose up -d --build
+docker compose ps
+```
 
-### Phase 2 — Account domain and service
+Compose starts PostgreSQL 16, Kafka 3.9 in KRaft mode, and both services. PostgreSQL runs `BaseDatos.sql` on initial database-volume creation. Kafka advertises `kafka:9092` to clients on the Compose network; the services use that endpoint. The services wait for PostgreSQL and Kafka health checks before starting.
 
-- [ ] Implement and test the `Account` aggregate, `Money`, `AccountNumber`, and movement rules using pure JUnit 5 tests.
-- [ ] Implement account use cases and persistence/API ports, then their adapters.
-- [ ] Build the local `CustomerRef` projection and idempotent, version-aware event consumer.
-- [ ] Expose validated account and movement endpoints at `/cuentas` and `/movimientos`.
-- [ ] Enforce transactional pessimistic locking, optional movement idempotency, and latest-movement-only editing.
+Health endpoints:
 
-### Phase 3 — Reports and API contracts
+```bash
+curl -fsS http://localhost:8081/actuator/health
+curl -fsS http://localhost:8082/actuator/health
+```
 
-- [ ] Implement `/reportes` with `fecha=start,end&cliente={id}` using ISO-8601 dates.
-- [ ] Add bounded pagination to list endpoints and `201 Created`/`Location` behavior to create endpoints.
-- [ ] Standardize validation and failures as RFC 7807 `ProblemDetail`; verify the insufficient-balance response is HTTP 422 with `"Saldo no disponible"`.
-- [ ] Publish and verify the Springdoc OpenAPI contract; prepare Postman collections.
+Run the end-to-end HTTP smoke checks after the services become healthy:
 
-### Phase 4 — Integration and operational readiness
+```bash
+./scripts/smoke-e2e.sh
+```
 
-- [ ] Add Testcontainers coverage for PostgreSQL and Kafka integration paths.
-- [ ] Verify duplicate, delayed, and out-of-order event handling and concurrent movement registration.
-- [ ] Add structured logs with `correlationId`, deterministic time tests with injected `Clock`, and service health checks.
-- [ ] Build and run Docker images as non-root users; verify local end-to-end startup and API flows.
+Stop the containers while retaining PostgreSQL data:
 
-### Phase 5 — Release readiness
+```bash
+docker compose down
+```
 
-- [ ] Run the complete Gradle build and test suites, including domain, adapter, and integration tests.
-- [ ] Review API compatibility, database integrity, secrets handling, and deployment configuration.
-- [ ] Document service startup, configuration, health endpoints, and operational procedures.
-- [ ] Confirm each service can be built and deployed independently from the monorepo.
+### Kafka KRaft configuration and reset
 
-## Points to Improve / Expand for an Enterprise-Grade Solution
+Compose binds Kafka's broker and controller listeners to `0.0.0.0` inside the container so they accept connections. The broker advertises `PLAINTEXT://kafka:9092`; the combined KRaft broker/controller also advertises its controller endpoint as `CONTROLLER://kafka:9093` so Kafka 3.9 does not fall back to the wildcard bind address during storage initialization. The controller quorum voter `1@kafka:9093` matches that listener. Host-side Kafka clients need a separately configured host-resolvable advertised listener.
 
-- **Transactional Outbox + Relay Worker:** Persist event records with business changes and relay them reliably to Kafka, avoiding the dual-write gap.
-- **Flyway/Liquibase:** Add versioned schema migrations when the project adopts an explicit migration-management strategy.
-- **OAuth2/JWT:** Add centralized authentication, token validation, and role/scope-based authorization.
-- **OpenTelemetry + Prometheus/Grafana:** Add distributed traces, metrics, dashboards, and alerting.
-- **Resilience4j:** Introduce carefully bounded retry, timeout, circuit-breaker, and bulkhead policies for remote dependencies.
-- **CI/CD + JaCoCo/SonarQube:** Automate build, test, coverage, quality gates, image publication, and controlled deployment.
-- **Schema Registry + Contract Testing:** Version and validate event schemas and verify producer/consumer compatibility.
-- **Streaming CSV/PDF reports:** Stream large report exports rather than loading complete result sets into memory.
+To recreate Kafka and reset its container-local log data:
+
+```bash
+docker compose up -d --force-recreate kafka
+docker compose logs --tail=100 kafka
+docker compose ps
+```
+
+Kafka has no named data volume in this configuration. To reinitialize the PostgreSQL schemas and seed data as well, remove the database volume (**this permanently deletes local database data**):
+
+```bash
+docker compose down -v
+docker compose up -d --build
+```
+
+## Run a service from Gradle
+
+The Gradle wrapper can build or launch either module:
+
+```bash
+./gradlew :customer-service:bootRun
+./gradlew :account-service:bootRun
+```
+
+By default, the applications expect PostgreSQL on `localhost:5432` and Kafka on `localhost:9092`. The Compose Kafka broker advertises `kafka:9092`, which resolves only inside the Compose network; a host-run application needs Kafka configured with an advertised address resolvable from the host. To avoid a bootstrap/metadata address mismatch, use `docker compose up -d --build` for the supported full local stack.
+
+## Database
+
+`BaseDatos.sql` creates `customer_schema` and `account_schema`, their tables, constraints, indexes, and seed data. It includes the seed customers **Jose Lema**, **Marianela Montalvo**, and **Juan Osorio**, plus matching account-side customer references and accounts. Hibernate is configured to validate the schema rather than create or update it. The SQL script is mounted read-only into PostgreSQL's initialization directory.
+
+PostgreSQL only runs initialization scripts when its data directory is empty. Updating `BaseDatos.sql` does not automatically alter an existing database; use a migration strategy or the explicit destructive volume-reset steps above when appropriate.
+
+## Build and tests
+
+Build both executable jars:
+
+```bash
+./gradlew :customer-service:bootJar :account-service:bootJar -x test
+```
+
+Run both modules' unit, web, and integration tests:
+
+```bash
+./gradlew :customer-service:test :account-service:test
+```
+
+Integration tests use Testcontainers and require a working Docker daemon. They apply the root `BaseDatos.sql` to PostgreSQL containers; the account event integration test also starts a Kafka KRaft container.
+
+Run the account concurrency integration suite:
+
+```bash
+./gradlew :account-service:test --tests "*ConcurrencyIntegrationTest"
+```
+
+The suite coordinates concurrent HTTP withdrawals and idempotent retries, then verifies persisted movements and balances against real PostgreSQL.
+
+## Postman
+
+Import [`postman/banking-microservices.postman_collection.json`](postman/banking-microservices.postman_collection.json). The collection has `customerBaseUrl`, `accountBaseUrl`, and request-state variables; run service setup requests in order where a created customer or account ID is needed. The collection includes create/read/list/update routes, movement deposit/withdrawal/idempotency/error flows, reports, and both health endpoints.
+
+## Troubleshooting
+
+- **Kafka reports `advertised.listeners` contains `0.0.0.0`:** inspect `docker compose config` and the Kafka container environment. `0.0.0.0` belongs only in `KAFKA_LISTENERS`; the advertised values must use routable hostnames (`PLAINTEXT://kafka:9092,CONTROLLER://kafka:9093`). Recreate Kafka and inspect its logs.
+- **A service cannot connect to Kafka:** Compose services use `kafka:9092`. The broker advertises this hostname, so host-run clients need a separately configured host-resolvable advertised listener. Check Kafka health and `docker compose logs kafka`.
+- **Database tables or seed rows are missing:** the init script only runs against an empty PostgreSQL volume. Inspect `docker compose logs postgres`; reset the volume only if deleting local DB data is acceptable.
+- **A service exits during startup:** check `docker compose logs customer-service account-service`, database credentials, port availability, and whether PostgreSQL schema validation passes.
+- **Testcontainers cannot start:** start Docker Desktop/Engine and confirm the current user can access its daemon.
+- **Smoke script reports missing tools:** install `curl` and `jq`, then rerun the script after both health endpoints return healthy.

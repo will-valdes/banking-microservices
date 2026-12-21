@@ -1,0 +1,232 @@
+{
+  "info": {
+    "_postman_id": "d9264c07-8df0-479b-8db7-2e878881e129",
+    "name": "Banking Microservices",
+    "description": "HTTP collection for the customer-service and account-service APIs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "customerBaseUrl", "value": "http://localhost:8081" },
+    { "key": "accountBaseUrl", "value": "http://localhost:8082" },
+    { "key": "customerId", "value": "1" },
+    { "key": "accountId", "value": "1" },
+    { "key": "accountNumber", "value": "478758" },
+    { "key": "movementId", "value": "1" },
+    { "key": "idempotencyKey", "value": "postman-replay-demo" },
+    { "key": "idempotentAmount", "value": "-10.00" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Customer service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{customerBaseUrl}}/actuator/health"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Service is healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"] } }]
+        },
+        {
+          "name": "Account service health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{accountBaseUrl}}/actuator/health"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Service is healthy', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"] } }]
+        }
+      ]
+    },
+    {
+      "name": "Customers",
+      "item": [
+        {
+          "name": "Create customer",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Customer is created with Location and no password', function () { pm.response.to.have.status(201); pm.expect(pm.response.headers.get('Location')).to.be.ok; pm.expect(pm.response.text()).not.to.include('password'); });", "pm.collectionVariables.set('customerId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Postman Customer\",\"gender\":\"OTHER\",\"age\":35,\"identification\":\"PM-{{$timestamp}}\",\"address\":\"1 Example Street\",\"phone\":\"555-0100\",\"password\":\"postman-secret\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{customerBaseUrl}}/clientes"
+          }
+        },
+        {
+          "name": "Get customer",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Customer is returned without password', function () { pm.response.to.have.status(200); pm.expect(pm.response.text()).not.to.include('password'); });"] } }],
+          "request": { "method": "GET", "header": [], "url": "{{customerBaseUrl}}/clientes/{{customerId}}" }
+        },
+        {
+          "name": "List customers",
+          "request": { "method": "GET", "header": [], "url": "{{customerBaseUrl}}/clientes?page=0&size=20" }
+        },
+        {
+          "name": "Update customer",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Updated Postman Customer\",\"gender\":\"OTHER\",\"age\":36,\"address\":\"2 Example Street\",\"phone\":\"555-0101\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{customerBaseUrl}}/clientes/{{customerId}}"
+          }
+        },
+        {
+          "name": "Patch customer",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"address\":\"3 Example Street\"}", "options": { "raw": { "language": "json" } } },
+            "url": "{{customerBaseUrl}}/clientes/{{customerId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accounts",
+      "item": [
+        {
+          "name": "Create account",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Account is created with Location', function () { pm.response.to.have.status(201); pm.expect(pm.response.headers.get('Location')).to.be.ok; });", "pm.collectionVariables.set('accountId', pm.response.json().id);", "pm.collectionVariables.set('accountNumber', pm.response.json().accountNumber);", "pm.collectionVariables.set('idempotencyKey', 'postman-' + pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"accountNumber\":\"PM-{{$timestamp}}\",\"accountType\":\"AHORROS\",\"initialBalance\":1000.00,\"customerId\":{{customerId}}}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/cuentas"
+          }
+        },
+        {
+          "name": "Get account",
+          "request": { "method": "GET", "header": [], "url": "{{accountBaseUrl}}/cuentas/{{accountId}}" }
+        },
+        {
+          "name": "List accounts",
+          "request": { "method": "GET", "header": [], "url": "{{accountBaseUrl}}/cuentas?page=0&size=20" }
+        },
+        {
+          "name": "Update account",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"accountType\":\"AHORROS\",\"status\":true}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/cuentas/{{accountId}}"
+          }
+        },
+        {
+          "name": "Patch account",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"status\":true}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/cuentas/{{accountId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Movements",
+      "item": [
+        {
+          "name": "Deposit",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Deposit is created with Location', function () { pm.response.to.have.status(201); pm.expect(pm.response.headers.get('Location')).to.be.ok; });", "pm.collectionVariables.set('movementId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"accountNumber\":\"{{accountNumber}}\",\"amount\":100.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos"
+          }
+        },
+        {
+          "name": "Withdrawal",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"accountNumber\":\"{{accountNumber}}\",\"amount\":-25.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos"
+          }
+        },
+        {
+          "name": "Idempotent withdrawal (first request)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Idempotent withdrawal is created', function () { pm.response.to.have.status(201); });", "pm.collectionVariables.set('movementId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }],
+            "body": { "mode": "raw", "raw": "{\"accountNumber\":\"{{accountNumber}}\",\"amount\":{{idempotentAmount}}}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos"
+          }
+        },
+        {
+          "name": "Idempotent withdrawal (replay)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }],
+            "body": { "mode": "raw", "raw": "{\"accountNumber\":\"{{accountNumber}}\",\"amount\":{{idempotentAmount}}}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos"
+          }
+        },
+        {
+          "name": "Insufficient balance",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Insufficient funds use the mandated ProblemDetail', function () { pm.response.to.have.status(422); pm.expect(pm.response.json().detail).to.eql('Saldo no disponible'); });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"accountNumber\":\"{{accountNumber}}\",\"amount\":-999999.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos"
+          }
+        },
+        {
+          "name": "Get movement",
+          "request": { "method": "GET", "header": [], "url": "{{accountBaseUrl}}/movimientos/{{movementId}}" }
+        },
+        {
+          "name": "List movements",
+          "request": { "method": "GET", "header": [], "url": "{{accountBaseUrl}}/movimientos?page=0&size=20" }
+        },
+        {
+          "name": "Update latest movement",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"amount\":-15.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos/{{movementId}}"
+          }
+        },
+        {
+          "name": "Patch latest movement",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"amount\":-12.00}", "options": { "raw": { "language": "json" } } },
+            "url": "{{accountBaseUrl}}/movimientos/{{movementId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reports",
+      "item": [
+        {
+          "name": "Customer account statement",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{accountBaseUrl}}/reportes?fecha=2026-01-01,2026-12-31&cliente={{customerId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer deactivation",
+      "item": [
+        {
+          "name": "Soft-deactivate customer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{customerBaseUrl}}/clientes/{{customerId}}"
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Customer is soft-deactivated', function () { pm.response.to.have.status(204); });"] } }]
+        }
+      ]
+    }
+  ]
+}
