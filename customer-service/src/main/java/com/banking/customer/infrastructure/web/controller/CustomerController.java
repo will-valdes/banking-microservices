@@ -14,7 +14,6 @@ import com.banking.customer.infrastructure.web.dto.UpdateCustomerRequest;
 import com.banking.customer.infrastructure.web.mapper.CustomerWebMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -58,11 +57,9 @@ public class CustomerController {
 
     @PostMapping
     @Operation(summary = "Create a customer", description = "Registers a customer and returns its public representation.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Customer created"),
-            @ApiResponse(responseCode = "400", description = "Request validation failed"),
-            @ApiResponse(responseCode = "409", description = "Identification is already in use")
-    })
+    @ApiResponse(responseCode = "201", description = "Customer created")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "409", description = "Identification is already in use")
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CreateCustomerRequest request) {
         Customer created = createCustomerUseCase.create(mapper.toCommand(request));
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -74,20 +71,16 @@ public class CustomerController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a customer by ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Customer found"),
-            @ApiResponse(responseCode = "404", description = "Customer not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Customer found")
+    @ApiResponse(responseCode = "404", description = "Customer not found")
     public CustomerResponse getById(@PathVariable Long id) {
         return mapper.toResponse(getCustomerUseCase.getById(id));
     }
 
     @GetMapping
     @Operation(summary = "List customers", description = "Lists customers using bounded pagination.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Customer page returned"),
-            @ApiResponse(responseCode = "400", description = "Pagination parameters are invalid")
-    })
+    @ApiResponse(responseCode = "200", description = "Customer page returned")
+    @ApiResponse(responseCode = "400", description = "Pagination parameters are invalid")
     public PageResponse<CustomerResponse> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -97,11 +90,9 @@ public class CustomerController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Update a customer", description = "Replaces the customer's profile and contact information.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Customer updated"),
-            @ApiResponse(responseCode = "400", description = "Request validation failed"),
-            @ApiResponse(responseCode = "404", description = "Customer not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Customer updated")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "404", description = "Customer not found")
     public CustomerResponse update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateCustomerRequest request) {
@@ -110,11 +101,9 @@ public class CustomerController {
 
     @PatchMapping("/{id}")
     @Operation(summary = "Update customer contact information")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Contact information updated"),
-            @ApiResponse(responseCode = "400", description = "Request validation failed"),
-            @ApiResponse(responseCode = "404", description = "Customer not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Contact information updated")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "404", description = "Customer not found")
     public CustomerResponse patch(
             @PathVariable Long id,
             @Valid @RequestBody PatchCustomerRequest request) {
@@ -123,10 +112,8 @@ public class CustomerController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Deactivate a customer", description = "Soft-deactivates a customer without deleting its record.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Customer deactivated"),
-            @ApiResponse(responseCode = "404", description = "Customer not found")
-    })
+    @ApiResponse(responseCode = "204", description = "Customer deactivated")
+    @ApiResponse(responseCode = "404", description = "Customer not found")
     public ResponseEntity<Void> deactivate(@PathVariable Long id) {
         deactivateCustomerUseCase.deactivate(id);
         return ResponseEntity.noContent().build();

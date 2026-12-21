@@ -75,11 +75,11 @@ public class RegisterMovementUseCase {
         if (idempotencyKey == null) {
             return Optional.empty();
         }
-        Optional<IdempotencyRecord> record = idempotencyPort.findByKey(idempotencyKey);
-        if (record.isEmpty()) {
+        Optional<IdempotencyRecord> existingRecord = idempotencyPort.findByKey(idempotencyKey);
+        if (existingRecord.isEmpty()) {
             return Optional.empty();
         }
-        IdempotencyRecord idempotencyRecord = record.get();
+        IdempotencyRecord idempotencyRecord = existingRecord.get();
         if (!requestFingerprint.equals(idempotencyRecord.requestFingerprint())) {
             throw new IdempotencyConflictException(idempotencyKey);
         }

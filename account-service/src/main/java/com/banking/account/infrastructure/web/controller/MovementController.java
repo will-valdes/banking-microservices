@@ -14,7 +14,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -56,12 +55,10 @@ public class MovementController {
     @PostMapping
     @Operation(summary = "Register an account movement",
             description = "Registers a deposit or withdrawal. The optional Idempotency-Key header makes retries safe.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Movement registered"),
-            @ApiResponse(responseCode = "400", description = "Request validation failed"),
-            @ApiResponse(responseCode = "404", description = "Account or customer reference not found"),
-            @ApiResponse(responseCode = "422", description = "Insufficient balance")
-    })
+    @ApiResponse(responseCode = "201", description = "Movement registered")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "404", description = "Account or customer reference not found")
+    @ApiResponse(responseCode = "422", description = "Insufficient balance")
     public ResponseEntity<MovementResponse> register(
             @Valid @RequestBody RegisterMovementRequest request,
             @Parameter(name = "Idempotency-Key", in = ParameterIn.HEADER, required = false,
@@ -77,10 +74,8 @@ public class MovementController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a movement by ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Movement found"),
-            @ApiResponse(responseCode = "404", description = "Movement not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Movement found")
+    @ApiResponse(responseCode = "404", description = "Movement not found")
     public MovementResponse getById(@PathVariable Long id) {
         return mapper.toResponse(getMovementUseCase.getById(id));
     }
@@ -97,11 +92,9 @@ public class MovementController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Correct a movement", description = "Only the latest movement of an account may be corrected.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Movement corrected"),
-            @ApiResponse(responseCode = "404", description = "Movement not found"),
-            @ApiResponse(responseCode = "409", description = "Historical movement cannot be edited")
-    })
+    @ApiResponse(responseCode = "200", description = "Movement corrected")
+    @ApiResponse(responseCode = "404", description = "Movement not found")
+    @ApiResponse(responseCode = "409", description = "Historical movement cannot be edited")
     public MovementResponse update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateMovementRequest request) {
@@ -111,11 +104,9 @@ public class MovementController {
     @PatchMapping("/{id}")
     @Operation(summary = "Correct the amount of a movement",
             description = "Only the latest movement of an account may be corrected.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Movement corrected"),
-            @ApiResponse(responseCode = "404", description = "Movement not found"),
-            @ApiResponse(responseCode = "409", description = "Historical movement cannot be edited")
-    })
+    @ApiResponse(responseCode = "200", description = "Movement corrected")
+    @ApiResponse(responseCode = "404", description = "Movement not found")
+    @ApiResponse(responseCode = "409", description = "Historical movement cannot be edited")
     public MovementResponse patch(
             @PathVariable Long id,
             @Valid @RequestBody UpdateMovementRequest request) {

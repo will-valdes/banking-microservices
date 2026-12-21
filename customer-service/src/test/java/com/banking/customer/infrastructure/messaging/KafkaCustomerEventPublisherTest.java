@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import org.mockito.ArgumentCaptor;
@@ -21,7 +22,7 @@ class KafkaCustomerEventPublisherTest {
 
     @SuppressWarnings("unchecked")
     private final KafkaTemplate<String, CustomerIntegrationEvent> kafkaTemplate =
-            org.mockito.Mockito.mock(KafkaTemplate.class);
+            mock(KafkaTemplate.class);
 
     @Test
     void mapsCustomerCreatedEventAndSendsUsingCustomerIdAsKey() {
@@ -52,6 +53,6 @@ class KafkaCustomerEventPublisherTest {
 
     @SuppressWarnings("unchecked")
     private static SendResult<String, CustomerIntegrationEvent> successfulSendResult() {
-        return org.mockito.Mockito.mock(SendResult.class);
+        return mock(SendResult.class);
     }
 }

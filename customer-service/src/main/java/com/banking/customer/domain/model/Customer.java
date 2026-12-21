@@ -16,7 +16,7 @@ public final class Customer extends Person {
     private String passwordHash;
     private boolean status;
     private long version;
-    private final transient List<DomainEvent> domainEvents = new ArrayList<>();
+    private final List<DomainEvent> domainEvents = new ArrayList<>();
 
     private Customer(
             Long id,

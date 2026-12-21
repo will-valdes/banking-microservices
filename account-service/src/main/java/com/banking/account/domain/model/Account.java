@@ -63,9 +63,8 @@ public final class Account {
             Long customerId,
             CustomerRef customerRef) {
         requireActiveCustomer(customerId, customerRef);
-        Account account = new Account(
+        return new Account(
                 id, accountNumber, accountType, initialBalance, initialBalance, true, customerId);
-        return account;
     }
 
     public static Account reconstitute(

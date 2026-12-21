@@ -20,7 +20,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,7 +36,7 @@ class ReportControllerTest {
     void validDateRangeReturnsReport() throws Exception {
         LocalDate start = LocalDate.of(2026, 1, 1);
         LocalDate end = LocalDate.of(2026, 1, 31);
-        when(generateReportUseCase.generate(eq(1L), eq(start), eq(end))).thenReturn(report(start, end));
+        when(generateReportUseCase.generate(1L, start, end)).thenReturn(report(start, end));
 
         mockMvc.perform(get("/reportes")
                         .param("fecha", "2026-01-01,2026-01-31")
@@ -53,7 +52,7 @@ class ReportControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
         when(generateReportUseCase.generate(
-                eq(1L), eq(LocalDate.of(2026, 2, 1)), eq(LocalDate.of(2026, 1, 1))))
+                1L, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 1)))
                 .thenThrow(new InvalidValueObjectException("start date must not be after end date"));
         mockMvc.perform(get("/reportes")
                         .param("fecha", "2026-02-01,2026-01-01")

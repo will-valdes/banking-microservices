@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,7 +68,7 @@ class RegisterMovementUseCaseTest {
         assertEquals(Money.of("125"), deposit.balance());
         assertEquals(MovementType.WITHDRAWAL, withdrawal.movementType());
         assertEquals(Money.of("115"), withdrawal.balance());
-        verify(accountRepository, org.mockito.Mockito.times(2)).save(account);
+        verify(accountRepository, times(2)).save(account);
     }
 
     @Test

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,8 +15,8 @@ class DateRangeTest {
     @Test
     void acceptsOrderedAndSingleDayRanges() {
         LocalDate start = LocalDate.of(2026, 1, 1);
-        assertTrue(new DateRange(start, LocalDate.of(2026, 12, 31)) != null);
-        assertTrue(new DateRange(start, start) != null);
+        assertNotNull(new DateRange(start, LocalDate.of(2026, 12, 31)));
+        assertNotNull(new DateRange(start, start));
     }
 
     @Test
@@ -32,7 +33,7 @@ class DateRangeTest {
         LocalDate start = LocalDate.of(2026, 1, 1);
         assertThrows(InvalidValueObjectException.class,
                 () -> new DateRange(start, start.plusDays(367)));
-        assertTrue(new DateRange(start, start.plusDays(366)) != null);
+        assertNotNull(new DateRange(start, start.plusDays(366)));
     }
 
     @Test

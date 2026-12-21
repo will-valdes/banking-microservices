@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,11 +32,9 @@ public class ReportController {
     @GetMapping
     @Operation(summary = "Generate an account statement",
             description = "Returns a customer statement for an inclusive ISO-8601 date range.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Report generated"),
-            @ApiResponse(responseCode = "400", description = "Date range is malformed or invalid"),
-            @ApiResponse(responseCode = "404", description = "Customer reference not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Report generated")
+    @ApiResponse(responseCode = "400", description = "Date range is malformed or invalid")
+    @ApiResponse(responseCode = "404", description = "Customer reference not found")
     public AccountStatementReportResponse generate(
             @Parameter(name = "fecha", in = ParameterIn.QUERY, required = true,
                     description = "Inclusive ISO-8601 start and end dates separated by a comma")

@@ -13,7 +13,6 @@ import com.banking.account.infrastructure.web.dto.UpdateAccountRequest;
 import com.banking.account.infrastructure.web.mapper.AccountWebMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -53,12 +52,10 @@ public class AccountController {
 
     @PostMapping
     @Operation(summary = "Create an account")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Account created"),
-            @ApiResponse(responseCode = "400", description = "Request validation failed"),
-            @ApiResponse(responseCode = "404", description = "Customer reference not found"),
-            @ApiResponse(responseCode = "409", description = "Account number already exists")
-    })
+    @ApiResponse(responseCode = "201", description = "Account created")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "404", description = "Customer reference not found")
+    @ApiResponse(responseCode = "409", description = "Account number already exists")
     public ResponseEntity<AccountResponse> create(@Valid @RequestBody CreateAccountRequest request) {
         Account created = createAccountUseCase.create(mapper.toCommand(request));
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
@@ -70,10 +67,8 @@ public class AccountController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get an account by ID")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Account found"),
-            @ApiResponse(responseCode = "404", description = "Account not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Account found")
+    @ApiResponse(responseCode = "404", description = "Account not found")
     public AccountResponse getById(@PathVariable Long id) {
         return mapper.toResponse(getAccountUseCase.getById(id));
     }
@@ -90,10 +85,8 @@ public class AccountController {
 
     @PutMapping("/{id}")
     @Operation(summary = "Update an account")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Account updated"),
-            @ApiResponse(responseCode = "404", description = "Account not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Account updated")
+    @ApiResponse(responseCode = "404", description = "Account not found")
     public AccountResponse update(
             @PathVariable Long id,
             @Valid @RequestBody UpdateAccountRequest request) {
@@ -102,11 +95,9 @@ public class AccountController {
 
     @PatchMapping("/{id}")
     @Operation(summary = "Partially update an account")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Account updated"),
-            @ApiResponse(responseCode = "400", description = "Request validation failed"),
-            @ApiResponse(responseCode = "404", description = "Account not found")
-    })
+    @ApiResponse(responseCode = "200", description = "Account updated")
+    @ApiResponse(responseCode = "400", description = "Request validation failed")
+    @ApiResponse(responseCode = "404", description = "Account not found")
     public AccountResponse patch(
             @PathVariable Long id,
             @Valid @RequestBody PatchAccountRequest request) {
