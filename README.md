@@ -17,7 +17,8 @@ The services use PostgreSQL schemas in a shared database and exchange customer i
 ├── postman/                # API collection
 ├── scripts/                # End-to-end smoke checks
 ├── BaseDatos.sql           # PostgreSQL schemas, constraints, indexes, and seed rows
-├── Dockerfile              # Multi-stage image build, selected by SERVICE_MODULE
+├── customer-service/Dockerfile # Independent customer-service image build
+├── account-service/Dockerfile  # Independent account-service image build
 └── docker-compose.yml      # PostgreSQL, Kafka, and both services
 ```
 
@@ -32,7 +33,7 @@ Each service separates `domain/`, `application/`, and `infrastructure/`. Domain 
 | ADR-03 | Kafka runs natively in KRaft mode without ZooKeeper for asynchronous service integration. |
 | ADR-04 | Event-Carried State Transfer populates account-service's `CustomerRef`; event IDs and versions support idempotent, stale-event-safe synchronization after publisher transaction commit. The consumer uses manual acknowledgment. |
 | ADR-05 | Pessimistic account locking (`SELECT ... FOR UPDATE` / `PESSIMISTIC_WRITE`) serializes concurrent movements and protects balances. |
-| ADR-06 | Optional `Idempotency-Key` persistence makes retried `POST /movimientos` calls safe. |
+| ADR-06 | Optional `Idempotency-Key` persistence makes retried `POST /movimientos` calls safe; stored account-number and amount fingerprints reject reuse for a different request payload. |
 | ADR-07 | `BaseDatos.sql` initializes PostgreSQL schemas and integrity constraints; Hibernate validates rather than mutates the schema. |
 | ADR-08 | Java 17, Spring Boot 4, and Gradle provide the application and build baseline. |
 | ADR-09 | Springdoc publishes the API documentation; `X-Correlation-Id` is added to MDC for request log correlation. |
@@ -45,9 +46,30 @@ Each service separates `domain/`, `application/`, and `infrastructure/`. Domain 
 | ADR-16 | Only the latest movement in an account's timeline can be edited, preserving historical running balances. |
 | ADR-17 | Injectable `java.time.Clock` supports deterministic time-dependent behavior and tests. |
 | ADR-18 | List APIs use bounded pagination and create endpoints return `201 Created` with `Location`. |
-| ADR-19 | Docker images use multi-stage Java 17 builds, non-root application users, and health checks. |
+| ADR-19 | Each service uses an independent multi-stage Java 17 Dockerfile, a non-root application user, and health checks. |
 | ADR-20 | The Postman collection exercises API behavior including validation, password omission, RFC 7807 responses, idempotency, and reports. |
 | ADR-21 | Internal code and technical messages are English; Spanish is retained only for required routes, `"Saldo no disponible"`, and SQL seed names. |
+
+## Future reliability upgrades
+
+The current Kafka publisher sends events after database commit. This is suitable for the technical exercise and avoids publishing rolled-back events, but it does not guarantee delivery if Kafka is unavailable during the publication attempt.
+
+The reliability upgrade for a production environment is a Transactional Outbox:
+
+1. Persist integration events in PostgreSQL inside the business transaction.
+2. Publish pending outbox records through a relay worker.
+3. Retry failed deliveries with bounded exponential backoff.
+4. Use dead-letter handling after the configured retry limit.
+5. Keep event IDs and consumer version checks as duplicate/stale-event protection.
+
+Other production upgrades documented for a later phase are:
+
+- Liquibase migrations for transactional schema evolution.
+- Distributed tracing with OpenTelemetry and propagated trace context.
+- Micrometer business metrics exported to Datadog or Splunk.
+- Datadog dashboards and alerts, or Splunk dashboards and alerts.
+- Structured application logs sent to Datadog or Splunk for indexing and analysis.
+- Kafka dead-letter topics for repeated consumer failures.
 
 ### API overview
 
@@ -135,7 +157,7 @@ By default, the applications expect PostgreSQL on `localhost:5432` and Kafka on 
 
 `BaseDatos.sql` creates `customer_schema` and `account_schema`, their tables, constraints, indexes, and seed data. It includes the seed customers **Jose Lema**, **Marianela Montalvo**, and **Juan Osorio**, plus matching account-side customer references and accounts. Hibernate is configured to validate the schema rather than create or update it. The SQL script is mounted read-only into PostgreSQL's initialization directory.
 
-PostgreSQL only runs initialization scripts when its data directory is empty. Updating `BaseDatos.sql` does not automatically alter an existing database; use a migration strategy or the explicit destructive volume-reset steps above when appropriate.
+PostgreSQL only runs initialization scripts when its data directory is empty. Updating `BaseDatos.sql` does not automatically alter an existing database. Liquibase is the planned migration strategy for schema evolution; until it is introduced, use the explicit destructive volume-reset steps above only for disposable local environments.
 
 ## Build and tests
 
