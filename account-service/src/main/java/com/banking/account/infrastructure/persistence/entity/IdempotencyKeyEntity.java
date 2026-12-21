@@ -18,8 +18,8 @@ public class IdempotencyKeyEntity {
     @Column(name = "movement_id")
     private Long movementId;
 
-    @Column(name = "response_body", columnDefinition = "TEXT")
-    private String responseBody;
+    @Column(name = "request_fingerprint", length = 128)
+    private String requestFingerprint;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -27,10 +27,11 @@ public class IdempotencyKeyEntity {
     protected IdempotencyKeyEntity() {
     }
 
-    public IdempotencyKeyEntity(String idempotencyKey, Long movementId, String responseBody, Instant createdAt) {
+    public IdempotencyKeyEntity(
+            String idempotencyKey, Long movementId, String requestFingerprint, Instant createdAt) {
         this.idempotencyKey = idempotencyKey;
         this.movementId = movementId;
-        this.responseBody = responseBody;
+        this.requestFingerprint = requestFingerprint;
         this.createdAt = createdAt;
     }
 
@@ -42,8 +43,8 @@ public class IdempotencyKeyEntity {
         return movementId;
     }
 
-    public String getResponseBody() {
-        return responseBody;
+    public String getRequestFingerprint() {
+        return requestFingerprint;
     }
 
     public Instant getCreatedAt() {

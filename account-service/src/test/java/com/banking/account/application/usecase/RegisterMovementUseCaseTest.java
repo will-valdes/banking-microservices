@@ -1,9 +1,11 @@
 package com.banking.account.application.usecase;
 
 import com.banking.account.application.command.RegisterMovementCommand;
+import com.banking.account.application.exception.IdempotencyConflictException;
 import com.banking.account.application.port.out.AccountRepositoryPort;
 import com.banking.account.application.port.out.CustomerRefRepositoryPort;
 import com.banking.account.application.port.out.IdempotencyPort;
+import com.banking.account.application.port.out.IdempotencyRecord;
 import com.banking.account.application.port.out.MovementRepositoryPort;
 import com.banking.account.domain.exception.InactiveCustomerException;
 import com.banking.account.domain.exception.InsufficientBalanceException;
@@ -89,13 +91,28 @@ class RegisterMovementUseCaseTest {
     void idempotencyReplayReturnsExistingMovementWithoutLockingOrSaving() {
         Movement existing = Movement.reconstitute(11L, 10L, NOW, MovementType.DEPOSIT,
                 Money.of("5"), Money.of("105"));
-        when(idempotencyPort.findMovementIdByKey("retry-key")).thenReturn(Optional.of(11L));
+        when(idempotencyPort.findByKey("retry-key")).thenReturn(Optional.of(
+                new IdempotencyRecord(11L, "478758|5")));
         when(movementRepository.findById(11L)).thenReturn(Optional.of(existing));
 
         Movement result = useCase().register(new RegisterMovementCommand(
                 "478758", new BigDecimal("5"), "retry-key"));
 
         assertEquals(existing, result);
+        verify(accountRepository, never()).findByAccountNumberForUpdate(any());
+        verify(accountRepository, never()).save(any());
+        verify(movementRepository, never()).save(any());
+    }
+
+    @Test
+    void idempotencyKeyCannotBeReusedWithAnotherPayload() {
+        when(idempotencyPort.findByKey("retry-key")).thenReturn(Optional.of(
+                new IdempotencyRecord(11L, "478758|5")));
+
+        assertThrows(IdempotencyConflictException.class,
+                () -> useCase().register(new RegisterMovementCommand(
+                        "478758", new BigDecimal("25"), "retry-key")));
+
         verify(accountRepository, never()).findByAccountNumberForUpdate(any());
         verify(accountRepository, never()).save(any());
         verify(movementRepository, never()).save(any());
@@ -124,7 +141,7 @@ class RegisterMovementUseCaseTest {
                 .thenReturn(Optional.of(account));
         when(accountRepository.save(account)).thenReturn(account);
         when(customerRefRepository.findByCustomerId(7L)).thenReturn(Optional.of(activeCustomer()));
-        when(idempotencyPort.findMovementIdByKey("new-key")).thenReturn(Optional.empty());
+        when(idempotencyPort.findByKey("new-key")).thenReturn(Optional.empty());
         when(movementRepository.save(any(Movement.class))).thenAnswer(invocation -> {
             Movement movement = invocation.getArgument(0);
             return Movement.reconstitute(21L, movement.accountId(), movement.date(),
@@ -133,15 +150,16 @@ class RegisterMovementUseCaseTest {
 
         useCase().register(new RegisterMovementCommand("478758", new BigDecimal("5"), "new-key"));
 
-        verify(idempotencyPort).save("new-key", 21L, NOW);
+        verify(idempotencyPort).save("new-key", 21L, "478758|5", NOW);
     }
 
     @Test
     void rechecksIdempotencyAfterLockToPreventConcurrentDuplicateDebits() {
         Movement existing = Movement.reconstitute(21L, 10L, NOW, MovementType.DEPOSIT,
                 Money.of("5"), Money.of("105"));
-        when(idempotencyPort.findMovementIdByKey("race-key"))
-                .thenReturn(Optional.empty(), Optional.of(21L));
+        when(idempotencyPort.findByKey("race-key"))
+                .thenReturn(Optional.empty(), Optional.of(
+                        new IdempotencyRecord(21L, "478758|5")));
         when(accountRepository.findByAccountNumberForUpdate(new AccountNumber("478758")))
                 .thenReturn(Optional.of(account()));
         when(movementRepository.findById(21L)).thenReturn(Optional.of(existing));

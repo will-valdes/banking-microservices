@@ -3,6 +3,7 @@ package com.banking.account.infrastructure.web.error;
 import com.banking.account.application.exception.AccountNotFoundException;
 import com.banking.account.application.exception.CustomerRefNotFoundException;
 import com.banking.account.application.exception.DuplicateAccountNumberException;
+import com.banking.account.application.exception.IdempotencyConflictException;
 import com.banking.account.application.exception.MovementNotFoundException;
 import com.banking.account.domain.exception.DomainException;
 import com.banking.account.domain.exception.InactiveAccountException;
@@ -52,6 +53,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateAccountNumberException.class)
     public ResponseEntity<ProblemDetail> handleDuplicate(
             DuplicateAccountNumberException exception, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ProblemDetail> handleIdempotencyConflict(
+            IdempotencyConflictException exception, HttpServletRequest request) {
         return problem(HttpStatus.CONFLICT, exception.getMessage(), request);
     }
 

@@ -1,6 +1,7 @@
 package com.banking.account.infrastructure.persistence.adapter;
 
 import com.banking.account.application.port.out.IdempotencyPort;
+import com.banking.account.application.port.out.IdempotencyRecord;
 import com.banking.account.infrastructure.persistence.entity.IdempotencyKeyEntity;
 import com.banking.account.infrastructure.persistence.repository.IdempotencyKeyJpaRepository;
 import org.springframework.stereotype.Repository;
@@ -20,13 +21,17 @@ public class IdempotencyAdapter implements IdempotencyPort {
     }
 
     @Override
-    public Optional<Long> findMovementIdByKey(String idempotencyKey) {
-        return repository.findById(idempotencyKey).map(IdempotencyKeyEntity::getMovementId);
+    public Optional<IdempotencyRecord> findByKey(String idempotencyKey) {
+        return repository.findById(idempotencyKey)
+                .map(entity -> new IdempotencyRecord(
+                        entity.getMovementId(), entity.getRequestFingerprint()));
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void save(String idempotencyKey, Long movementId, Instant createdAt) {
-        repository.save(new IdempotencyKeyEntity(idempotencyKey, movementId, null, createdAt));
+    public void save(
+            String idempotencyKey, Long movementId, String requestFingerprint, Instant createdAt) {
+        repository.save(new IdempotencyKeyEntity(
+                idempotencyKey, movementId, requestFingerprint, createdAt));
     }
 }
