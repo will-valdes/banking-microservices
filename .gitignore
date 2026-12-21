@@ -8,6 +8,7 @@ build/
 *.iws
 *.ipr
 out/
+!**/src/main/java/**/application/port/out/
 .DS_Store
 *.log
 .env
